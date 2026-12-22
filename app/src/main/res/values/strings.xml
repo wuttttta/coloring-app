@@ -2,4 +2,7 @@
     <string name="app_name">Colora</string>
     <string name="saved">Saved to your gallery</string>
     <string name="save_failed">Could not save the picture</string>
+    <string name="delete_question">Delete this drawing?</string>
+    <string name="delete">Delete</string>
+    <string name="import_failed">Could not use this picture</string>
 </resources>

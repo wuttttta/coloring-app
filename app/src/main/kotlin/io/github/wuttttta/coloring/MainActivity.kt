@@ -1,6 +1,8 @@
 package io.github.wuttttta.coloring
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -39,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var undoButton: View
     private lateinit var fitButton: View
     private lateinit var saveButton: View
+    private lateinit var grid: TileGrid
 
     private val cards = HashMap<String, ImageView>()
     private val swatches = ArrayList<Swatch>()
@@ -120,32 +123,91 @@ class MainActivity : Activity() {
 
     private fun buildGallery(): View {
         val heightDp = resources.displayMetrics.heightPixels / resources.displayMetrics.density
-        val grid = TileGrid(this, if (heightDp > 700) 3 else 2, dp(14f)).apply {
+        grid = TileGrid(this, if (heightDp > 700) 3 else 2, dp(14f)).apply {
             setPadding(dp(18f), dp(16f), dp(18f), dp(20f))
             clipToPadding = false
             clipChildren = false
         }
-        val ids = Pages.list(this)
-        for (id in ids) {
-            val card = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.FIT_XY
-                background = rounded(Color.WHITE, dp(18f).toFloat())
-                outlineProvider = ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
-                elevation = dp(4f).toFloat()
-                foreground = RippleDrawable(ColorStateList.valueOf(0x30000000), null, rounded(Color.WHITE, dp(18f).toFloat()))
-                setOnClickListener { openEditor(id) }
-            }
-            cards[id] = card
-            grid.addView(card)
-        }
-        for (id in ids) refreshCard(id)
+        // First card: add your own picture.
+        grid.addView(card().apply {
+            setImageResource(R.drawable.ic_add)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setOnClickListener { choosePicture() }
+        })
+        for (id in Pages.list(this)) addCard(id, -1)
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             isFillViewport = false
             clipToPadding = false
             clipChildren = false
             addView(grid, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, MATCH))
+        }
+    }
+
+    private fun card() = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.FIT_XY
+        background = rounded(Color.WHITE, dp(18f).toFloat())
+        outlineProvider = ViewOutlineProvider.BACKGROUND
+        clipToOutline = true
+        elevation = dp(4f).toFloat()
+        foreground = RippleDrawable(ColorStateList.valueOf(0x30000000), null, rounded(Color.WHITE, dp(18f).toFloat()))
+    }
+
+    /** Adds a page to the gallery at child position [at] (-1 = at the end) and draws its card. */
+    private fun addCard(id: String, at: Int) {
+        val card = card()
+        card.setOnClickListener { openEditor(id) }
+        if (Pages.isImported(id)) {
+            // Holding an own picture offers to delete it. The question is text: it is for a grown-up.
+            card.setOnLongClickListener {
+                AlertDialog.Builder(this)
+                    .setMessage(R.string.delete_question)
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        grid.removeView(card)
+                        cards.remove(id)
+                        io.execute { Pages.delete(this, id) }
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+                true
+            }
+        }
+        cards[id] = card
+        grid.addView(card, at)
+        refreshCard(id)
+    }
+
+    /** The "+" card: pick a picture from the phone; it becomes a page to color. */
+    @Suppress("DEPRECATION")
+    private fun choosePicture() {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), PICK)
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != PICK || resultCode != RESULT_OK || uri == null) return
+        io.execute {
+            val id = try {
+                Pages.importPicture(this, uri)
+            } catch (e: Throwable) {
+                Log.w(TAG, "import failed", e)
+                null
+            }
+            runOnUiThread {
+                if (id == null) {
+                    Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+                } else {
+                    addCard(id, 1) // right after the "+" card
+                    openEditor(id)
+                }
+            }
         }
     }
 
@@ -355,6 +417,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val TAG = "Colora"
+        const val PICK = 1
         const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 
         /** The palette, row by row (3 per row). The last one is the rainbow. */

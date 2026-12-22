@@ -14,6 +14,8 @@ purchases, no accounts, no internet, no permissions, and no text to read.
 
 - **21 pictures** to color (cat, fish, butterfly, rocket, dinosaur, robot, ...) plus a **blank page**
   for free drawing.
+- **Your own drawings**: the "+" card takes a picture from the phone (a photo of a drawing on paper,
+  a scan, any image), turns it into lines and adds it as a page to color. Hold such a page to delete it.
 - **Bucket**: tap an area and it fills, spreading out from the finger.
 - **Magic brush**: paints with the finger or a pen but **stays inside the lines** of the area where
   the stroke started.
@@ -56,6 +58,7 @@ icons sized from the screen height, tap-to-fill is the default tool, and every a
 | Drawings | Rendered and checked by eye; every area is closed (the generator counts them) |
 | Builds, signs, publishes a release | See the [Actions tab](https://github.com/wuttttta/coloring-app/actions) |
 | Everything on screen: gallery, painting, fill, zoom, undo, saving | **Written, not yet run on a phone** |
+| Turning a picture into lines | Unit-tested on a synthetic drawing; **not yet tried on real photos** |
 | Pen pressure, pen eraser, palm rejection | **Written, not tested with a pen** |
 
 There is no Android emulator where this was written, so the first real run is on a phone
