@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'io.github.wuttttta.coloring'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.wuttttta.coloring'
+        // 29 (Android 10): saving a picture to the gallery needs no permission from there on.
+        minSdk 29
+        targetSdk 35
+        // CI passes -PappVersionCode / -PappVersionName; local builds get a dev version.
+        versionCode((findProperty('appVersionCode') ?: '1') as int)
+        versionName(findProperty('appVersionName') ?: '0.0.0-dev')
+    }
+
+    signingConfigs {
+        release {
+            // The keystore committed in signing/ signs every CI build with the same key, so each
+            // release installs over the previous one. It only identifies this sideloaded app, so
+            // it is not a secret (same pattern as the maptimeline/migration apps on this account).
+            storeFile rootProject.file('signing/release.p12')
+            storeType 'pkcs12'
+            storePassword 'coloring'
+            keyAlias 'coloring'
+            keyPassword 'coloring'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+
+    sourceSets {
+        main.kotlin.srcDirs += 'src/main/kotlin'
+        test.kotlin.srcDirs += 'src/test/kotlin'
+    }
+}
+
+dependencies {
+    // No libraries: the app is plain Android framework code, fully offline.
+    testImplementation 'junit:junit:4.13.2'
+}

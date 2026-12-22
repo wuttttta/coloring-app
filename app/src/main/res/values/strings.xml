@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Colora</string>
+    <string name="saved">Saved to your gallery</string>
+    <string name="save_failed">Could not save the picture</string>
+</resources>

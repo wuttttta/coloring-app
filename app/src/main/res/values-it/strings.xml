@@ -1,0 +1,4 @@
+<resources>
+    <string name="saved">Salvato nella galleria</string>
+    <string name="save_failed">Impossibile salvare il disegno</string>
+</resources>
