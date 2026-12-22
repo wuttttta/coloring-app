@@ -1,7 +1,11 @@
 package io.github.wuttttta.coloring
 
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.File
-import javax.imageio.ImageIO
+import java.util.zip.InflaterInputStream
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -78,11 +82,10 @@ class RegionMapTest {
         val pages = dir.listFiles { f -> f.name.endsWith(".png") }!!.sortedBy { it.name }
         assertEquals(expected.keys.sorted(), pages.map { it.name.removeSuffix(".png") })
         for (f in pages) {
-            val img = ImageIO.read(f)
-            val w = img.width
-            val h = img.height
-            assertEquals(f.name, 1, img.raster.numBands)
-            val grey = img.raster.getSamples(0, 0, w, h, 0, null as IntArray?)
+            val png = readGreyPng(f)
+            val w = png.first
+            val h = png.second
+            val grey = png.third
             val dark = IntArray(w * h) { 255 - grey[it] }
             val m = RegionMap.build(dark, w, h)
             assertEquals(f.name, expected.getValue(f.name.removeSuffix(".png")), m.count)
@@ -90,5 +93,67 @@ class RegionMapTest {
                 assertTrue(f.name, m.bounds[r * 4] < m.bounds[r * 4 + 2] && m.bounds[r * 4 + 1] < m.bounds[r * 4 + 3])
             }
         }
+    }
+
+    /**
+     * Reads an 8-bit grey, non-interlaced PNG (what tools/make_pages.py writes).
+     * Written out here because unit tests compile against android.jar, which has no javax.imageio.
+     */
+    private fun readGreyPng(f: File): Triple<Int, Int, IntArray> {
+        val data = DataInputStream(f.inputStream().buffered())
+        val idat = ByteArrayOutputStream()
+        var w = 0
+        var h = 0
+        data.use { d ->
+            d.skipBytes(8)
+            while (true) {
+                val len = d.readInt()
+                val type = ByteArray(4)
+                d.readFully(type)
+                val body = ByteArray(len)
+                d.readFully(body)
+                d.readInt() // CRC
+                when (String(type, Charsets.US_ASCII)) {
+                    "IHDR" -> {
+                        val hd = DataInputStream(ByteArrayInputStream(body))
+                        w = hd.readInt()
+                        h = hd.readInt()
+                        assertEquals(f.name + " bit depth", 8, body[8].toInt())
+                        assertEquals(f.name + " color type (grey)", 0, body[9].toInt())
+                        assertEquals(f.name + " interlace", 0, body[12].toInt())
+                    }
+                    "IDAT" -> idat.write(body)
+                    "IEND" -> break
+                }
+            }
+        }
+        val raw = InflaterInputStream(ByteArrayInputStream(idat.toByteArray())).readBytes()
+        assertEquals(f.name, (w + 1) * h, raw.size)
+        val out = IntArray(w * h)
+        for (y in 0 until h) {
+            val filter = raw[y * (w + 1)].toInt()
+            val row = y * (w + 1) + 1
+            for (x in 0 until w) {
+                val a = if (x > 0) out[y * w + x - 1] else 0
+                val b = if (y > 0) out[(y - 1) * w + x] else 0
+                val c = if (x > 0 && y > 0) out[(y - 1) * w + x - 1] else 0
+                val predicted = when (filter) {
+                    0 -> 0
+                    1 -> a
+                    2 -> b
+                    3 -> (a + b) / 2
+                    4 -> {
+                        val p = a + b - c
+                        val pa = abs(p - a)
+                        val pb = abs(p - b)
+                        val pc = abs(p - c)
+                        if (pa <= pb && pa <= pc) a else if (pb <= pc) b else c
+                    }
+                    else -> throw IllegalStateException("bad PNG filter $filter in ${f.name}")
+                }
+                out[y * w + x] = ((raw[row + x].toInt() and 0xFF) + predicted) and 0xFF
+            }
+        }
+        return Triple(w, h, out)
     }
 }
